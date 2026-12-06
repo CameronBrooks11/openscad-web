@@ -6,6 +6,18 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Live surfaces compiled with `lazy-union`, the static surface without it**
+  (CameronBrooks11/just-the-docs-template-openscad#80): every new state had
+  `lazy-union` added, even a saved one that carried no features, while the
+  static surface is rendered by the OpenSCAD CLI, which enables none. A model
+  whose `difference()` starts with a `for` loop showed whole in the static view
+  and broken in the customizer, where only the loop's first child was kept and
+  the rest were subtracted from it. New states now enable no experimental
+  features, as the CLI and desktop OpenSCAD do. A saved state or share link
+  that names features keeps them.
+
 ## [0.8.2] - 2026-11-14
 
 One fix: the Action finds its own version when nested in a composite action

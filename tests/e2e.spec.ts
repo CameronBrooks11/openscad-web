@@ -496,8 +496,8 @@ test.describe('e2e', () => {
   /**
    * The color suffix of each colored face in an OFF, as OpenSCAD writes it: a
    * face line is `<n> <i0> … <in-1>`, followed by 3 (RGB) or 4 (RGBA) trailing
-   * 0-255 channels when the face carries a color. Face arity is not fixed — the
-   * app enables `lazy-union`, under which the compiler emits quads.
+   * 0-255 channels when the face carries a color. Face arity is not fixed: under
+   * `lazy-union`, for one, the compiler emits quads.
    */
   function offFaceLines(offText: string): string[] {
     const lines = offText
@@ -512,6 +512,20 @@ test.describe('e2e', () => {
   }
 
   const offFaceCount = (offText: string) => offFaceLines(offText).length;
+
+  /** The smallest and largest vertex x in an OFF. */
+  function offXExtent(offText: string): [number, number] {
+    const lines = offText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'));
+    const sameLineHeader = /^OFF\s+\S/.test(lines[0]);
+    const counts = sameLineHeader ? lines[0].slice(3).trim() : lines[1];
+    const vertexCount = Number(counts.split(/\s+/)[0]);
+    const first = sameLineHeader ? 1 : 2;
+    const xs = lines.slice(first, first + vertexCount).map((line) => Number(line.split(/\s+/)[0]));
+    return [Math.min(...xs), Math.max(...xs)];
+  }
 
   function offFaceColors(offText: string): string[] {
     return offFaceLines(offText).flatMap((line) => {
@@ -565,6 +579,22 @@ test.describe('e2e', () => {
     expect(offFaceColors(offText)).toHaveLength(0);
     expect(vertexColors).toBe(false);
     expect(firstColor).toBeNull();
+  });
+
+  // The static surface is rendered by the OpenSCAD CLI, which enables no
+  // experimental features, so the live compiler must not either. Under
+  // lazy-union a for loop as difference()'s first child is not unioned: its
+  // first cube is kept and the second is subtracted from it, 10 mm wide
+  // instead of 30.
+  test('a for loop inside difference() is unioned, as the CLI does', async ({ page }) => {
+    await loadSrc(
+      page,
+      'difference() {\n  for (x = [0, 20]) translate([x, 0, 0]) cube(10);\n  translate([2, 2, -1]) cube([2, 2, 12]);\n}',
+    );
+    await waitForViewer(page);
+
+    const { offText } = await readModelMaterial(page);
+    expect(offXExtent(offText)).toEqual([0, 30]);
   });
 
   test('use BOSL2', async ({ page }) => {
