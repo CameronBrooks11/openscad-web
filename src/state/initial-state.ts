@@ -84,11 +84,6 @@ export function createInitialState(
   //   fs.writeFile(defaultSourcePath, defaultScad);
   // }
 
-  const defaultFeatures = ['lazy-union'];
-  defaultFeatures.forEach((f) => {
-    if (initialState.params.features.indexOf(f) < 0) initialState.params.features.push(f);
-  });
-
   return initialState;
 }
 
