@@ -13,8 +13,9 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
   Nothing shipped changes: the editor loads Monaco's prebuilt `min/vs`, which
   bundles its own DOMPurify, and both advisories need `SAFE_FOR_TEMPLATES`,
   which Monaco's sanitizer does not set.
-- `cross-spawn` 7.0.6 to 7.1.2 (#348), and `minimatch` refreshed within range
-  to 11.0.10 for eslint and 10.2.6 for workbox-build. Development only.
+- `cross-spawn` 7.0.6 to 7.1.2 (#348), `terser` 5.46.0 to 5.51.4 (#349), and
+  `minimatch` refreshed within range to 11.0.10 for eslint and 10.2.6 for
+  workbox-build. Development only.
 
 ## [0.8.3] - 2026-12-06
 
