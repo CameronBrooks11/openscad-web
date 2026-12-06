@@ -6,6 +6,17 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+### Dependencies
+
+- The `dompurify` override is raised to `>=3.5.0` (now 3.5.1) to clear
+  GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j from `npm audit --omit=dev`.
+  Nothing shipped changes: the editor loads Monaco's prebuilt `min/vs`, which
+  bundles its own DOMPurify, and both advisories need `SAFE_FOR_TEMPLATES`,
+  which Monaco's sanitizer does not set.
+- `cross-spawn` 7.0.6 to 7.1.2 (#348), `terser` 5.46.0 to 5.51.4 (#349), and
+  `minimatch` refreshed within range to 11.0.10 for eslint and 10.2.6 for
+  workbox-build. Development only.
+
 ## [0.8.3] - 2026-12-06
 
 One fix: the live surfaces compile with the same features as the static one,
