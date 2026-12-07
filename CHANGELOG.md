@@ -6,6 +6,14 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The customizer surface ignored `download`**: only the embed surface read
+  it, so a published customizer with `download: true` (the docs template sets it
+  on every live customizer) had no way to save the customized model. The
+  customizer now shows a download button in the export format beside "View in
+  Editor", disabled until the model has rendered.
+
 ### Dependencies
 
 - The `dompurify` override is raised to `>=3.5.0` (now 3.5.1) to clear
