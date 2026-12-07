@@ -6,17 +6,21 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-07
+
+One fix: a published customizer can download the customized model.
+
 ### Fixed
 
-- **The customizer surface ignored `download`**: only the embed surface read
-  it, so a published customizer with `download: true` (the docs template sets it
-  on every live customizer) had no way to save the customized model. The
+- **The customizer surface ignored `download`** (#354): only the embed surface
+  read it, so a published customizer with `download: true` (the docs template
+  sets it on every live customizer) had no way to save the customized model. The
   customizer now shows a download button in the export format beside "View in
   Editor", disabled until the model has rendered.
 
 ### Dependencies
 
-- The `dompurify` override is raised to `>=3.5.0` (now 3.5.1) to clear
+- The `dompurify` override is raised to `>=3.5.0` (now 3.5.1, #352) to clear
   GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j from `npm audit --omit=dev`.
   Nothing shipped changes: the editor loads Monaco's prebuilt `min/vs`, which
   bundles its own DOMPurify, and both advisories need `SAFE_FOR_TEMPLATES`,
