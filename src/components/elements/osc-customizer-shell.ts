@@ -50,9 +50,16 @@ export class OscCustomizerShell extends LitElement {
       overflow-y: auto;
     }
     .back-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       padding: 4px 8px;
       font-size: 0.8em;
       background: var(--osc-overlay-hover);
+    }
+    .back-bar button {
+      cursor: pointer;
+      padding: 2px 10px;
     }
     .error {
       padding: 2rem;
@@ -143,6 +150,21 @@ export class OscCustomizerShell extends LitElement {
     })();
   }
 
+  // The boot config's `download` flag (the template sets it on every live
+  // customizer) offers the customized model in the export format.
+  private _renderDownload() {
+    const st = this._st;
+    const format = st?.is2D ? st.params.exportFormat2D : st?.params.exportFormat3D;
+    const busy = !st?.output || !!st.rendering || !!st.previewing || !!st.exporting;
+    return html`<button
+      data-testid="download"
+      ?disabled=${busy}
+      @click=${() => this._model.export()}
+    >
+      Download ${(format ?? 'stl').toUpperCase()}
+    </button>`;
+  }
+
   override render() {
     if (this._loadError) {
       return html`<div class="error">Failed to load model: ${this._loadError}</div>`;
@@ -162,6 +184,7 @@ export class OscCustomizerShell extends LitElement {
       }
       <div class="back-bar">
         <a href=${buildEditorUrl()} target="_blank" rel="noopener noreferrer">View in Editor</a>
+        ${this.urlParams?.embedDownload ? this._renderDownload() : ''}
       </div>
     `;
   }
