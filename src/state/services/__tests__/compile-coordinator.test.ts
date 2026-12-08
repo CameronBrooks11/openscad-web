@@ -479,6 +479,50 @@ describe('CompileCoordinator terminal OperationResult (ADR 0008 slice 4)', () =>
   });
 });
 
+describe('CompileCoordinator boot order (#355)', () => {
+  beforeEach(() => {
+    renderImpl.mockReset();
+    checkSyntaxImpl.mockReset();
+  });
+
+  // The worker runs jobs FIFO and a preview spawn cancels pending syntax jobs
+  // (lower priority), so the param pass must be submitted now and settle
+  // before the boot preview is submitted.
+  it('runs the param pass to completion before submitting the boot preview', async () => {
+    const { ctx, state } = makeContext(1);
+    let resolveSyntax: (v: unknown) => void = () => {};
+    checkSyntaxImpl.mockReturnValueOnce(new Promise((r) => (resolveSyntax = r)));
+    renderImpl.mockResolvedValueOnce(renderOutput(1));
+    const coord = new CompileCoordinator(ctx);
+
+    const p = coord.processSource({ immediatePreview: true });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(checkSyntaxImpl).toHaveBeenCalledTimes(1);
+    expect(checkSyntaxImpl.mock.calls[0][1]).toEqual({ now: true });
+    expect(renderImpl).not.toHaveBeenCalled();
+
+    const parameterSet = { parameters: [], title: 'p' };
+    resolveSyntax({ revision: 1, markers: [], logText: '', parameterSet });
+    await p;
+
+    expect(state.parameterSet).toEqual(parameterSet);
+    expect(renderImpl).toHaveBeenCalledTimes(1);
+    expect(renderImpl.mock.calls[0][1]).toEqual({ now: true });
+  });
+
+  it('still renders at boot when the param pass fails', async () => {
+    const { ctx, state } = makeContext(1);
+    checkSyntaxImpl.mockRejectedValueOnce(new Error('parse failure'));
+    renderImpl.mockResolvedValueOnce(renderOutput(1));
+
+    await new CompileCoordinator(ctx).processSource({ immediatePreview: true });
+
+    expect(renderImpl).toHaveBeenCalledTimes(1);
+    expect(state.output).toBeDefined();
+  });
+});
+
 describe('CompileCoordinator cancel() (#123)', () => {
   beforeEach(() => {
     renderImpl.mockReset();

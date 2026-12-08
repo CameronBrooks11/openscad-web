@@ -124,30 +124,25 @@ describe('Model — render triggering', () => {
     expect(scheduledRender).toHaveBeenCalledWith({ now: true });
   });
 
-  it('delays the initial syntax check until the boot preview has settled', async () => {
-    let resolveRender: ((value: unknown) => void) | undefined;
-    const pendingRender = new Promise((resolve) => {
-      resolveRender = resolve;
+  it('delays the boot preview until the initial syntax check has settled (#355)', async () => {
+    let resolveSyntax: ((value: unknown) => void) | undefined;
+    const pendingSyntax = new Promise((resolve) => {
+      resolveSyntax = resolve;
     });
-    const scheduledRender = vi.fn().mockImplementation(() => pendingRender);
-    mockRender.mockReturnValueOnce(scheduledRender);
+    const scheduledSyntax = vi.fn().mockImplementation(() => pendingSyntax);
+    mockCheckSyntax.mockReturnValueOnce(scheduledSyntax);
 
     model.init();
     await nextTicks(1);
 
-    expect(mockRender).toHaveBeenCalledTimes(1);
-    expect(scheduledRender).toHaveBeenCalledWith({ now: true });
-    expect(mockCheckSyntax).not.toHaveBeenCalled();
+    expect(mockCheckSyntax).toHaveBeenCalledTimes(1);
+    expect(scheduledSyntax).toHaveBeenCalledWith({ now: true });
+    expect(mockRender).not.toHaveBeenCalled();
 
-    resolveRender?.({
-      outFile: new File(['content'], 'test.glb', { type: 'model/gltf-binary' }),
-      logText: '',
-      markers: [],
-      elapsedMillis: 0,
-    });
+    resolveSyntax?.({ logText: '', markers: [], parameterSet: undefined });
     await nextTicks();
 
-    expect(mockCheckSyntax).toHaveBeenCalledTimes(1);
+    expect(mockRender).toHaveBeenCalledTimes(1);
   });
 
   it('does not re-render when only viewstate changes (showAxes, layout)', async () => {
