@@ -6,6 +6,17 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The customizer panel stayed empty until the first render finished** (#355):
+  at boot the parameter pass ran only after the first preview, so a model with a
+  slow render showed beside an empty panel. The parameter pass now runs first and
+  the preview follows it, so the panel fills once the parameters are parsed. The
+  model appears later by the length of that pass. An embed's `ready` message now
+  arrives before the first render, carrying `parameterSet`, so a `getArtifact`
+  sent on `ready` returns `available: false`; wait for `renderComplete` to fetch
+  the output.
+
 ## [0.8.4] - 2026-12-07
 
 One fix: a published customizer can download the customized model.

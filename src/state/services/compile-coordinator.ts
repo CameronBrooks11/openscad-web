@@ -208,12 +208,13 @@ export class CompileCoordinator {
     if (this.ctx.getActiveSource().trim() !== '' || !activePath.endsWith('.scad')) {
       const shouldCheckSyntax = activePath.endsWith('.scad');
       if (immediatePreview) {
-        // Keep the boot-time preview immediate and enqueue syntax only after the
-        // first visible render has settled so startup stays user-visible first.
-        await this.render({ isPreview: true, now: true });
+        // Run the param pass first so the customizer fills without waiting for
+        // the first render (#355). Await it: a preview spawned while the syntax
+        // job is pending would cancel it as lower priority.
         if (shouldCheckSyntax) {
-          this.checkSyntax();
+          await this.checkSyntax({ now: true });
         }
+        await this.render({ isPreview: true, now: true });
         return;
       }
       if (shouldCheckSyntax) {
@@ -223,7 +224,7 @@ export class CompileCoordinator {
     }
   }
 
-  async checkSyntax() {
+  async checkSyntax({ now = false }: { now?: boolean } = {}) {
     const token = ++this._syntaxSeq;
     const isCurrent = () => this._syntaxSeq === token;
     // One operation id + terminal-result base for this syntax check (ADR 0008).
@@ -253,7 +254,7 @@ export class CompileCoordinator {
           .getState()
           .params.sources.filter((s) => !(s.kind === 'local' && !isProbablyTextPath(s.path))),
         revision: this.ctx.getSourceRevision(),
-      })({ now: false });
+      })({ now });
       // Retain the handle so cancel() can kill it; clear it once it settles.
       this._activeSyntax = syntaxJob;
       const checkerRun = await syntaxJob.finally(() => {
