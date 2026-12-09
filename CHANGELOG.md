@@ -6,6 +6,10 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-08
+
+One fix: the customizer panel fills before the first render finishes.
+
 ### Fixed
 
 - **The customizer panel stayed empty until the first render finished** (#355):
