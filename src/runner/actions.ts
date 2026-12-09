@@ -6,7 +6,7 @@ import {
   ProcessStreams,
   isExpectedJobCancellation,
   type CompileBackend,
-  type JobPriority,
+  type JobKind,
 } from './openscad-runner.ts';
 import { processMergedOutputs } from './output-parser.ts';
 import { AbortablePromise, turnIntoDelayableExecution } from '../utils.ts';
@@ -117,7 +117,7 @@ export type RenderArgs = {
    * `isPreview`; export passes `'export'`. (See the separate `renderExport`
    * delayable below.)
    */
-  priority?: JobPriority;
+  kind?: JobKind;
 };
 
 /**
@@ -202,7 +202,7 @@ const renderJob = (engine: CompileBackend, renderArgs: RenderArgs) => {
     streamsCallback,
     backend,
     revision,
-    priority,
+    kind,
   } = renderArgs;
 
   const prefixLines: string[] = [];
@@ -244,7 +244,7 @@ const renderJob = (engine: CompileBackend, renderArgs: RenderArgs) => {
       revision,
     },
     streamsCallback,
-    priority ?? (isPreview ? 'preview' : 'render'),
+    kind ?? (isPreview ? 'preview' : 'render'),
   );
 
   return AbortablePromise<RenderOutput>((resolve, reject) => {
@@ -316,7 +316,7 @@ export const createRenderDelayable = (backend: CompileBackend) =>
 
 // Export gets its OWN delayable instance so it does not share the supersession
 // signal with preview/render — an auto-preview must not cancel an in-flight
-// export, nor an export an in-flight preview. Callers pass `priority: 'export'`
+// export, nor an export an in-flight preview. Callers pass `kind: 'export'`
 // for the export execution budget.
 export const createRenderExportDelayable = (backend: CompileBackend) =>
   turnIntoDelayableExecution(renderDelay, (args: RenderArgs) => renderJob(backend, args));

@@ -201,8 +201,8 @@ describe('ExportService', () => {
     });
     await new ExportService(ctx).export();
     expect(mockRenderExport).toHaveBeenCalledTimes(1);
-    // Export runs on its own scheduling priority (preempts background compiles).
-    expect(mockRenderExport.mock.calls[0][0].priority).toBe('export');
+    // Export runs with the export execution budget.
+    expect(mockRenderExport.mock.calls[0][0].kind).toBe('export');
     // The conversion input ships as CONTENT, never a blob URL: a webview blob
     // URL's origin can never satisfy the worker's external-source policy
     // (v0.3.1 regression guard).

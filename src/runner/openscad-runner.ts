@@ -51,7 +51,7 @@ export type OpenSCADInvocationCallback = { result: OpenSCADInvocationResults } |
 // worker runs them FIFO, and a job of one kind never cancels a pending job of
 // another (#355). A newer request of the same kind supersedes the older one in
 // that kind's delayable (ADR 0011).
-export type JobPriority = 'export' | 'render' | 'preview' | 'syntax';
+export type JobKind = 'export' | 'render' | 'preview' | 'syntax';
 
 const EXPECTED_CANCELLATION_MESSAGES = new Set(['Cancelled']);
 
@@ -85,7 +85,7 @@ type PendingJob = {
 //   - EXECUTION (per operation): `started` → result. Charged only to the running
 //     compile. A wedged synchronous callMain trips this and recycles the worker.
 const QUEUE_TIMEOUT_MS = 60_000;
-const EXEC_TIMEOUT_MS: Record<JobPriority, number> = {
+const EXEC_TIMEOUT_MS: Record<JobKind, number> = {
   syntax: 20_000,
   preview: 30_000,
   render: 60_000,
@@ -112,7 +112,7 @@ export interface CompileBackend {
   spawn(
     invocation: OpenSCADInvocation,
     streamsCallback: (ps: ProcessStreams) => void,
-    priority?: JobPriority,
+    kind?: JobKind,
   ): AbortablePromise<OpenSCADInvocationResults>;
   cancel(id: string, reason?: string): void;
   dispose(): void;
@@ -326,7 +326,7 @@ export class WasmWorkerBackend implements CompileBackend {
   spawn(
     invocation: OpenSCADInvocation,
     streamsCallback: (ps: ProcessStreams) => void,
-    priority: JobPriority = 'render',
+    kind: JobKind = 'render',
   ): AbortablePromise<OpenSCADInvocationResults> {
     const id = String(++this.nextId);
     const worker = this.getWorker();
@@ -340,7 +340,7 @@ export class WasmWorkerBackend implements CompileBackend {
         resolve,
         reject,
         streamsCallback,
-        execTimeoutMs: EXEC_TIMEOUT_MS[priority],
+        execTimeoutMs: EXEC_TIMEOUT_MS[kind],
         started: false,
         startTime: performance.now(),
         timeoutHandle: null,
@@ -391,7 +391,7 @@ const defaultBackend = new WasmWorkerBackend();
 export function spawnOpenSCAD(
   invocation: OpenSCADInvocation,
   streamsCallback: (ps: ProcessStreams) => void,
-  priority: JobPriority = 'render',
+  kind: JobKind = 'render',
 ): AbortablePromise<OpenSCADInvocationResults> {
-  return defaultBackend.spawn(invocation, streamsCallback, priority);
+  return defaultBackend.spawn(invocation, streamsCallback, kind);
 }
