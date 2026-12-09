@@ -6,6 +6,16 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A published customizer could keep its parameter panel empty** (#355): when
+  the parameter pass was still queued as the first preview was submitted, as on
+  a cold cache while the WASM loads, the preview cancelled it, and nothing ran it
+  again. 0.8.5's reordering did not reach this path. A job no longer cancels a
+  pending job of another kind, so the parameter pass, syntax checks and previews
+  always complete; an export also no longer drops a pending preview, which could
+  leave the viewer on an older revision (ADR 0011).
+
 ## [0.8.5] - 2026-12-08
 
 One fix: the customizer panel fills before the first render finishes.

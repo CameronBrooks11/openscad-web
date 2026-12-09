@@ -18,8 +18,7 @@ sequenceDiagram
   A->>S: debounce + supersede
   Note over S: prior delayed/running call is cancelled<br/>and its promise settled (rejected)
   S->>A: job() runs after the delay (or immediately if now)
-  A->>R: spawnOpenSCAD(invocation, priority)
-  R->>R: cancel lower-priority pending jobs
+  A->>R: spawnOpenSCAD(invocation, kind)
   R->>W: postMessage(CompileRequest, generation g)
   W->>W: FIFO queue — one compile at a time:<br/>fresh WASM runtime, mount libs, callMain (synchronous)
   W-->>R: stdout/stderr/result/error (tagged by id, revision echoed)
@@ -37,13 +36,17 @@ with a cancellation when superseded or killed. Each call owns its own timer and
 canceller; the shared "live" canceller is identity-checked so a finished job
 can't clobber a newer one. See [ADR 0003](./adr/0003-deterministic-scheduler.md).
 
-Priorities (`syntax < preview < render < export`) let a higher-priority request
-discard lower-priority **pending** jobs. Because `callMain` is synchronous, a
-job already executing in the worker cannot be interrupted mid-flight.
+Supersession happens only **inside a delayable**: a newer request replaces the
+older live one of the same delayable (syntax; preview and render, which share
+one; export), so each delayable has at most one live job. A job never cancels a
+pending job of another delayable; the worker runs them in submission order. The kind (`syntax`, `preview`, `render`, `export`) only sets the job's
+execution budget. See [ADR 0011](./adr/0011-no-cross-kind-cancellation.md).
+Because `callMain` is synchronous, a job already executing in the worker cannot
+be interrupted mid-flight.
 
 Preview/render share one delayable instance; **export has its own** (so an
-automatic preview can't supersede an in-progress format conversion, and export
-is submitted at `export` priority). Inside the worker, a **serial FIFO queue**
+automatic preview can't supersede an in-progress format conversion, nor an
+export a pending preview). Inside the worker, a **serial FIFO queue**
 runs exactly one compile at a time: the async setup of a job (FS init, library
 mount, WASM creation, source fetch) cannot interleave with another's, and each
 job's stdout/stderr callbacks close over its own request id and output buffer —
@@ -71,7 +74,7 @@ counter makes late messages from a terminated worker no-ops. See
 ## Staleness defense (four layers)
 
 A result can arrive after it is no longer wanted (user kept typing, switched
-files, or triggered a higher-priority job). Stale results are dropped at four
+files, or started a newer job of the same kind). Stale results are dropped at four
 independent layers:
 
 1. **Worker generation** — messages from a terminated worker are ignored

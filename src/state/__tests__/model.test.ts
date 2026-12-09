@@ -328,9 +328,7 @@ describe('Model — format changes', () => {
 describe('Model — expected cancellation handling', () => {
   it('does not surface expected syntax cancellations as errors', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    mockCheckSyntax.mockReturnValueOnce(
-      vi.fn().mockRejectedValue(new Error('Superseded by higher-priority job')),
-    );
+    mockCheckSyntax.mockReturnValueOnce(vi.fn().mockRejectedValue(new Error('Cancelled')));
 
     await model.checkSyntax();
 
@@ -341,9 +339,7 @@ describe('Model — expected cancellation handling', () => {
 
   it('does not surface expected render cancellations as user-facing errors', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    mockRender.mockReturnValueOnce(
-      vi.fn().mockRejectedValue(new Error('Superseded by higher-priority job')),
-    );
+    mockRender.mockReturnValueOnce(vi.fn().mockRejectedValue(new Error('Cancelled')));
 
     await model.render({ isPreview: true, now: true });
 

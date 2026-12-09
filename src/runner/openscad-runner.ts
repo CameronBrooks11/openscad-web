@@ -45,19 +45,15 @@ export type ProcessStreams = { stderr: string } | { stdout: string };
 export type OpenSCADInvocationCallback = { result: OpenSCADInvocationResults } | ProcessStreams;
 
 // ---------------------------------------------------------------------------
-// Priority levels (higher number = higher priority)
+// Job kinds
 // ---------------------------------------------------------------------------
+// The kind sets a job's execution budget. It never orders or cancels jobs: the
+// worker runs them FIFO, and a job of one kind never cancels a pending job of
+// another (#355). A newer request of the same kind supersedes the older one in
+// that kind's delayable (ADR 0011).
 export type JobPriority = 'export' | 'render' | 'preview' | 'syntax';
-// Syntax checking is background bookkeeping; explicit user-triggered work must
-// win when the queue is contended.
-const PRIORITY: Record<JobPriority, number> = {
-  syntax: 0,
-  preview: 1,
-  render: 2,
-  export: 3,
-};
 
-const EXPECTED_CANCELLATION_MESSAGES = new Set(['Cancelled', 'Superseded by higher-priority job']);
+const EXPECTED_CANCELLATION_MESSAGES = new Set(['Cancelled']);
 
 export function isExpectedJobCancellation(error: unknown): boolean {
   if (error == null) return false;
@@ -72,7 +68,6 @@ type PendingJob = {
   resolve: (r: OpenSCADInvocationResults) => void;
   reject: (e: Error) => void;
   streamsCallback: (ps: ProcessStreams) => void;
-  priority: number;
   /** Execution budget (ms) applied once the worker reports the job `started`. */
   execTimeoutMs: number;
   /** True once the worker reports this job `started` (now on the execution clock). */
@@ -340,20 +335,11 @@ export class WasmWorkerBackend implements CompileBackend {
       markPerf('osc:first-compile-request');
     }
 
-    // cancel all lower-priority pending jobs when a higher-priority job arrives
-    const incomingPriority = PRIORITY[priority];
-    for (const [pendingId, pendingJob] of this.pending) {
-      if (pendingJob.priority < incomingPriority) {
-        this.cancel(pendingId, 'Superseded by higher-priority job');
-      }
-    }
-
     return AbortablePromise<OpenSCADInvocationResults>((resolve, reject) => {
       const job: PendingJob = {
         resolve,
         reject,
         streamsCallback,
-        priority: incomingPriority,
         execTimeoutMs: EXEC_TIMEOUT_MS[priority],
         started: false,
         startTime: performance.now(),

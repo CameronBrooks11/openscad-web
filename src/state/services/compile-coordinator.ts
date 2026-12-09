@@ -209,8 +209,7 @@ export class CompileCoordinator {
       const shouldCheckSyntax = activePath.endsWith('.scad');
       if (immediatePreview) {
         // Run the param pass first so the customizer fills without waiting for
-        // the first render (#355). Await it: a preview spawned while the syntax
-        // job is pending would cancel it as lower priority.
+        // the first render.
         if (shouldCheckSyntax) {
           await this.checkSyntax({ now: true });
         }
@@ -592,7 +591,7 @@ export class CompileCoordinator {
           applyUserFacingError(s, err, isPreview ? 'preview' : 'render');
         }
       });
-      // A cancelled job is not a failure (priority preemption, etc.); everything
+      // A cancelled job is not a failure (superseded or killed); everything
       // else is a real error carrying the user-facing reason.
       this.emitResult(
         isExpectedJobCancellation(err)

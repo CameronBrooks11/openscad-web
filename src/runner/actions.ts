@@ -113,9 +113,9 @@ export type RenderArgs = {
   backend?: 'manifold' | 'cgal';
   revision?: number;
   /**
-   * Host-side scheduling priority. Defaults to preview/render by `isPreview`;
-   * export passes `'export'` so it preempts background work and is not preempted
-   * by it. (See the separate `renderExport` delayable below.)
+   * Job kind, which sets the execution budget. Defaults to preview/render by
+   * `isPreview`; export passes `'export'`. (See the separate `renderExport`
+   * delayable below.)
    */
   priority?: JobPriority;
 };
@@ -317,6 +317,6 @@ export const createRenderDelayable = (backend: CompileBackend) =>
 // Export gets its OWN delayable instance so it does not share the supersession
 // signal with preview/render — an auto-preview must not cancel an in-flight
 // export, nor an export an in-flight preview. Callers pass `priority: 'export'`
-// for host-side scheduling precedence.
+// for the export execution budget.
 export const createRenderExportDelayable = (backend: CompileBackend) =>
   turnIntoDelayableExecution(renderDelay, (args: RenderArgs) => renderJob(backend, args));
