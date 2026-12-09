@@ -132,7 +132,7 @@ describe('worker timeout recovery (#47, #137)', () => {
   });
 
   it('does not recycle jobs that legitimately wait behind earlier compiles', async () => {
-    // Three same-priority (non-superseding) exports, each running 35s, serialize:
+    // Three same-kind (non-superseding) exports, each running 35s, serialize:
     // they finish at ~35s, ~70s, ~105s. The third waits ~70s in the queue — well
     // past the 60s queue budget measured from its own submission. It must NOT be
     // recycled (and must not take the healthy running compile down with it),

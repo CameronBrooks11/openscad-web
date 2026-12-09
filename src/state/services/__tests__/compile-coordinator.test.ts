@@ -485,9 +485,8 @@ describe('CompileCoordinator boot order (#355)', () => {
     checkSyntaxImpl.mockReset();
   });
 
-  // The worker runs jobs FIFO and a preview spawn cancels pending syntax jobs
-  // (lower priority), so the param pass must be submitted now and settle
-  // before the boot preview is submitted.
+  // At boot the param pass is submitted now and settles before the preview, so
+  // the customizer fills before the first render.
   it('runs the param pass to completion before submitting the boot preview', async () => {
     const { ctx, state } = makeContext(1);
     let resolveSyntax: (v: unknown) => void = () => {};

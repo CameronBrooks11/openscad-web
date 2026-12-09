@@ -279,7 +279,7 @@ export class ExportService {
           isPreview: false,
           features,
           renderFormat: exportFormat,
-          priority: 'export',
+          kind: 'export',
           streamsCallback: this.rawStreamsCallback.bind(this),
         })({ now: true });
         // Own the handle so a later export can kill this render if it supersedes

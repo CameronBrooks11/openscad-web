@@ -45,19 +45,15 @@ export type ProcessStreams = { stderr: string } | { stdout: string };
 export type OpenSCADInvocationCallback = { result: OpenSCADInvocationResults } | ProcessStreams;
 
 // ---------------------------------------------------------------------------
-// Priority levels (higher number = higher priority)
+// Job kinds
 // ---------------------------------------------------------------------------
-export type JobPriority = 'export' | 'render' | 'preview' | 'syntax';
-// Syntax checking is background bookkeeping; explicit user-triggered work must
-// win when the queue is contended.
-const PRIORITY: Record<JobPriority, number> = {
-  syntax: 0,
-  preview: 1,
-  render: 2,
-  export: 3,
-};
+// The kind sets a job's execution budget. It never orders or cancels jobs: the
+// worker runs them FIFO, and a job of one kind never cancels a pending job of
+// another (#355). A newer request of the same kind supersedes the older one in
+// that kind's delayable (ADR 0011).
+export type JobKind = 'export' | 'render' | 'preview' | 'syntax';
 
-const EXPECTED_CANCELLATION_MESSAGES = new Set(['Cancelled', 'Superseded by higher-priority job']);
+const EXPECTED_CANCELLATION_MESSAGES = new Set(['Cancelled']);
 
 export function isExpectedJobCancellation(error: unknown): boolean {
   if (error == null) return false;
@@ -72,7 +68,6 @@ type PendingJob = {
   resolve: (r: OpenSCADInvocationResults) => void;
   reject: (e: Error) => void;
   streamsCallback: (ps: ProcessStreams) => void;
-  priority: number;
   /** Execution budget (ms) applied once the worker reports the job `started`. */
   execTimeoutMs: number;
   /** True once the worker reports this job `started` (now on the execution clock). */
@@ -90,7 +85,7 @@ type PendingJob = {
 //   - EXECUTION (per operation): `started` → result. Charged only to the running
 //     compile. A wedged synchronous callMain trips this and recycles the worker.
 const QUEUE_TIMEOUT_MS = 60_000;
-const EXEC_TIMEOUT_MS: Record<JobPriority, number> = {
+const EXEC_TIMEOUT_MS: Record<JobKind, number> = {
   syntax: 20_000,
   preview: 30_000,
   render: 60_000,
@@ -117,7 +112,7 @@ export interface CompileBackend {
   spawn(
     invocation: OpenSCADInvocation,
     streamsCallback: (ps: ProcessStreams) => void,
-    priority?: JobPriority,
+    kind?: JobKind,
   ): AbortablePromise<OpenSCADInvocationResults>;
   cancel(id: string, reason?: string): void;
   dispose(): void;
@@ -331,7 +326,7 @@ export class WasmWorkerBackend implements CompileBackend {
   spawn(
     invocation: OpenSCADInvocation,
     streamsCallback: (ps: ProcessStreams) => void,
-    priority: JobPriority = 'render',
+    kind: JobKind = 'render',
   ): AbortablePromise<OpenSCADInvocationResults> {
     const id = String(++this.nextId);
     const worker = this.getWorker();
@@ -340,21 +335,12 @@ export class WasmWorkerBackend implements CompileBackend {
       markPerf('osc:first-compile-request');
     }
 
-    // cancel all lower-priority pending jobs when a higher-priority job arrives
-    const incomingPriority = PRIORITY[priority];
-    for (const [pendingId, pendingJob] of this.pending) {
-      if (pendingJob.priority < incomingPriority) {
-        this.cancel(pendingId, 'Superseded by higher-priority job');
-      }
-    }
-
     return AbortablePromise<OpenSCADInvocationResults>((resolve, reject) => {
       const job: PendingJob = {
         resolve,
         reject,
         streamsCallback,
-        priority: incomingPriority,
-        execTimeoutMs: EXEC_TIMEOUT_MS[priority],
+        execTimeoutMs: EXEC_TIMEOUT_MS[kind],
         started: false,
         startTime: performance.now(),
         timeoutHandle: null,
@@ -405,7 +391,7 @@ const defaultBackend = new WasmWorkerBackend();
 export function spawnOpenSCAD(
   invocation: OpenSCADInvocation,
   streamsCallback: (ps: ProcessStreams) => void,
-  priority: JobPriority = 'render',
+  kind: JobKind = 'render',
 ): AbortablePromise<OpenSCADInvocationResults> {
-  return defaultBackend.spawn(invocation, streamsCallback, priority);
+  return defaultBackend.spawn(invocation, streamsCallback, kind);
 }
