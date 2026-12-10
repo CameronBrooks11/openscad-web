@@ -6,6 +6,11 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-09
+
+One fix: a published customizer's parameter panel no longer stays empty on a
+slow first load.
+
 ### Fixed
 
 - **A published customizer could keep its parameter panel empty** (#355): when
