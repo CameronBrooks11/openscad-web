@@ -479,43 +479,57 @@ describe('CompileCoordinator terminal OperationResult (ADR 0008 slice 4)', () =>
   });
 });
 
-describe('CompileCoordinator boot order (#355)', () => {
+describe('CompileCoordinator compile on load (#355, #360)', () => {
   beforeEach(() => {
     renderImpl.mockReset();
     checkSyntaxImpl.mockReset();
   });
 
-  // At boot the param pass is submitted now and settles before the preview, so
-  // the customizer fills before the first render.
-  it('runs the param pass to completion before submitting the boot preview', async () => {
+  // A load submits the param pass now, then the preview now, without waiting
+  // for the param pass: the worker runs them in that order (ADR 0011).
+  it('submits the param pass, then the preview, both immediately', async () => {
     const { ctx, state } = makeContext(1);
+    const order: string[] = [];
     let resolveSyntax: (v: unknown) => void = () => {};
-    checkSyntaxImpl.mockReturnValueOnce(new Promise((r) => (resolveSyntax = r)));
-    renderImpl.mockResolvedValueOnce(renderOutput(1));
+    checkSyntaxImpl.mockImplementationOnce(() => {
+      order.push('syntax');
+      return new Promise((r) => (resolveSyntax = r));
+    });
+    renderImpl.mockImplementationOnce(() => {
+      order.push('render');
+      return Promise.resolve(renderOutput(1));
+    });
     const coord = new CompileCoordinator(ctx);
 
-    const p = coord.processSource({ immediatePreview: true });
-    await new Promise((r) => setTimeout(r, 0));
+    await coord.compileOnLoad();
 
-    expect(checkSyntaxImpl).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(['syntax', 'render']);
     expect(checkSyntaxImpl.mock.calls[0][1]).toEqual({ now: true });
-    expect(renderImpl).not.toHaveBeenCalled();
+    expect(renderImpl.mock.calls[0][1]).toEqual({ now: true });
 
     const parameterSet = { parameters: [], title: 'p' };
     resolveSyntax({ revision: 1, markers: [], logText: '', parameterSet });
-    await p;
-
+    await new Promise((r) => setTimeout(r, 0));
     expect(state.parameterSet).toEqual(parameterSet);
-    expect(renderImpl).toHaveBeenCalledTimes(1);
-    expect(renderImpl.mock.calls[0][1]).toEqual({ now: true });
   });
 
-  it('still renders at boot when the param pass fails', async () => {
+  it('an edit debounces both the param pass and the preview', async () => {
+    const { ctx } = makeContext(1);
+    checkSyntaxImpl.mockResolvedValueOnce({ revision: 1, markers: [], logText: '' });
+    renderImpl.mockResolvedValueOnce(renderOutput(1));
+
+    await new CompileCoordinator(ctx).compileOnEdit();
+
+    expect(checkSyntaxImpl.mock.calls[0][1]).toEqual({ now: false });
+    expect(renderImpl.mock.calls[0][1]).toEqual({ now: false });
+  });
+
+  it('still renders on load when the param pass fails', async () => {
     const { ctx, state } = makeContext(1);
     checkSyntaxImpl.mockRejectedValueOnce(new Error('parse failure'));
     renderImpl.mockResolvedValueOnce(renderOutput(1));
 
-    await new CompileCoordinator(ctx).processSource({ immediatePreview: true });
+    await new CompileCoordinator(ctx).compileOnLoad();
 
     expect(renderImpl).toHaveBeenCalledTimes(1);
     expect(state.output).toBeDefined();

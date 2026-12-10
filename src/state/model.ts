@@ -43,6 +43,19 @@ const durableSlice = (state: State): PersistedSlice => ({
   preview: state.preview,
 });
 
+/** Clear every result of the previous project or entry. One list for every
+ *  load path, so they cannot drift apart (#360). */
+function resetResults(s: State): void {
+  s.lastCheckerRun = undefined;
+  s.output = undefined;
+  s.export = undefined;
+  s.preview = undefined;
+  s.currentRunLogs = undefined;
+  s.error = undefined;
+  s.errorDetails = undefined;
+  s.is2D = undefined;
+}
+
 export class Model extends EventTarget {
   /** Owns project-source logic (lookup, edits, file ops, ZIP import/export). */
   private readonly projectStore: ProjectStore;
@@ -129,8 +142,33 @@ export class Model extends EventTarget {
       !this.state.checkingSyntax &&
       !this.state.rendering
     ) {
-      this.compile.processSource({ immediatePreview: true });
+      void this.compile.compileOnLoad();
     }
+  }
+
+  /** A project load: `sources` and `activePath` replace the current ones,
+   *  every result is reset, and the first compile runs at once (#360). Edits
+   *  go through `compileOnEdit` instead. */
+  private load(sources: State['params']['sources'], activePath: string): void {
+    this.mutate((s) => {
+      s.params.sources = sources;
+      s.params.activePath = activePath;
+      resetResults(s);
+    });
+    void this.compile.compileOnLoad();
+  }
+
+  /** Load fetched text as the active file's content: a load, unlike the
+   *  `source` setter, which is an edit. Used by shells that fetch their model. */
+  loadSource(content: string): void {
+    this.load(
+      this.projectStore.withActiveContent(
+        this.state.params.sources,
+        this.state.params.activePath,
+        content,
+      ),
+      this.state.params.activePath,
+    );
   }
 
   /** A prior operation's exact bytes and immutable identity ref, by artifactId,
@@ -297,19 +335,7 @@ export class Model extends EventTarget {
       path,
     );
     if (!next) return; // already the active file
-    this.mutate((s) => {
-      s.params.sources = next.sources;
-      s.params.activePath = next.activePath;
-      s.lastCheckerRun = undefined;
-      s.output = undefined;
-      s.export = undefined;
-      s.preview = undefined;
-      s.currentRunLogs = undefined;
-      s.error = undefined;
-      s.errorDetails = undefined;
-      s.is2D = undefined;
-    });
-    this.compile.processSource();
+    this.load(next.sources, next.activePath);
   }
 
   get source(): string {
@@ -330,7 +356,7 @@ export class Model extends EventTarget {
         );
       })
     ) {
-      this.compile.processSource();
+      void this.compile.compileOnEdit();
     }
   }
 
@@ -377,7 +403,7 @@ export class Model extends EventTarget {
     // here would render the DEFAULT playground model (the #219 trap) — the
     // host's eventual setProject drives the first compile with the libraries
     // already in place, so order independence is preserved.
-    if (recompile) this.compile.processSource();
+    if (recompile) void this.compile.compileOnEdit();
   }
 
   /** Emit a synthetic terminal failure on the operation stream — for wire
@@ -433,20 +459,14 @@ export class Model extends EventTarget {
   /** Creates a new empty .scad file in /home/ and activates it. */
   newFile(): void {
     const next = this.projectStore.newFile(this.state.params.sources);
-    this.mutate((s) => {
-      s.params.sources = next.sources;
-      s.params.activePath = next.activePath;
-      s.lastCheckerRun = undefined;
-      s.output = undefined;
-      s.error = undefined;
-      s.errorDetails = undefined;
-    });
+    // A load like any other; the empty file has nothing to compile yet.
+    this.load(next.sources, next.activePath);
   }
 
   // --- Multi-file project contract (#123) -----------------------------------
   // Typed, host-drivable project mutations over the same `sources`/`activePath`
   // state the editor uses. Each funnels through one `mutate` (one revision bump,
-  // one 'state' event) then drives `processSource`, so the existing supersession
+  // one 'state' event) then drives a compile, so the existing supersession
   // + revision-stale-drop machinery keeps a superseded in-flight compile from
   // clobbering the result. Files are editable text or binary assets (#172);
   // `updateFile` stays text-only — a binary change re-pushes via `setProject`.
@@ -459,19 +479,7 @@ export class Model extends EventTarget {
       // None of these sources were FSAPI-opened; drop retained handles so a
       // colliding path can't write back to a user's original on-disk file.
       this.fsapiHandles.clear();
-      this.mutate((s) => {
-        s.params.sources = next.sources;
-        s.params.activePath = next.activePath;
-        s.lastCheckerRun = undefined;
-        s.output = undefined;
-        s.export = undefined;
-        s.preview = undefined;
-        s.currentRunLogs = undefined;
-        s.error = undefined;
-        s.errorDetails = undefined;
-        s.is2D = undefined;
-      });
-      this.compile.processSource();
+      this.load(next.sources, next.activePath);
     } catch (err) {
       this.mutate((s) => applyUserFacingError(s, err, 'model'));
     }
@@ -482,7 +490,7 @@ export class Model extends EventTarget {
     try {
       const sources = this.projectStore.updateFile(this.state.params.sources, path, content);
       if (this.mutate((s) => (s.params.sources = sources))) {
-        this.compile.processSource();
+        void this.compile.compileOnEdit();
       }
     } catch (err) {
       this.mutate((s) => applyUserFacingError(s, err, 'model'));
@@ -499,22 +507,13 @@ export class Model extends EventTarget {
       );
       if (next.sources === this.state.params.sources) return; // path not present — no-op
       this.fsapiHandles.delete(canonicalProjectHomePath(path));
-      const entryChanged = next.activePath !== this.state.params.activePath;
-      this.mutate((s) => {
-        s.params.sources = next.sources;
-        s.params.activePath = next.activePath;
-        if (entryChanged) {
-          s.lastCheckerRun = undefined;
-          s.output = undefined;
-          s.export = undefined;
-          s.preview = undefined;
-          s.currentRunLogs = undefined;
-          s.error = undefined;
-          s.errorDetails = undefined;
-          s.is2D = undefined;
-        }
-      });
-      this.compile.processSource();
+      if (next.activePath !== this.state.params.activePath) {
+        // The entry itself went away: the re-pointed entry is a load.
+        this.load(next.sources, next.activePath);
+        return;
+      }
+      this.mutate((s) => (s.params.sources = next.sources));
+      void this.compile.compileOnEdit();
     } catch (err) {
       this.mutate((s) => applyUserFacingError(s, err, 'model'));
     }
@@ -531,18 +530,7 @@ export class Model extends EventTarget {
     }
     if (!this.state.params.sources.some((s) => s.path === target)) return; // unknown
     if (target === this.state.params.activePath) return; // already active
-    this.mutate((s) => {
-      s.params.activePath = target;
-      s.lastCheckerRun = undefined;
-      s.output = undefined;
-      s.export = undefined;
-      s.preview = undefined;
-      s.currentRunLogs = undefined;
-      s.error = undefined;
-      s.errorDetails = undefined;
-      s.is2D = undefined;
-    });
-    this.compile.processSource();
+    this.load(this.state.params.sources, target);
   }
 
   /** Cancel in-flight compile and export operations on this session (#123).
@@ -563,15 +551,7 @@ export class Model extends EventTarget {
       // handle for a colliding path would write archive content to the user's
       // original on-disk file).
       this.fsapiHandles.clear();
-      this.mutate((s) => {
-        s.params.sources = next.sources;
-        s.params.activePath = next.activePath;
-        s.lastCheckerRun = undefined;
-        s.output = undefined;
-        s.error = undefined;
-        s.errorDetails = undefined;
-      });
-      this.compile.processSource();
+      this.load(next.sources, next.activePath);
     } catch (err) {
       this.mutate((s) => {
         applyUserFacingError(s, err, 'model');
@@ -589,15 +569,7 @@ export class Model extends EventTarget {
         ? this.projectStore.addBinaryFile(this.state.params.sources, path, result.bytes)
         : this.projectStore.addFile(this.state.params.sources, path, result.content);
     this.fsapiHandles.set(path, result.handle);
-    this.mutate((s) => {
-      s.params.sources = next.sources;
-      s.params.activePath = next.activePath;
-      s.lastCheckerRun = undefined;
-      s.output = undefined;
-      s.error = undefined;
-      s.errorDetails = undefined;
-    });
-    this.compile.processSource();
+    this.load(next.sources, next.activePath);
     return true;
   }
 

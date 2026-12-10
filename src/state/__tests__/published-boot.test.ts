@@ -119,4 +119,22 @@ describe('published customizer boot (#355)', () => {
 
     expect(model.state.parameterSet).toEqual(parameterSet);
   });
+
+  // #360: a project load is not an edit, so its first compile skips the edit
+  // debounce (param 300 ms, preview 1000 ms). The param pass goes first.
+  it('submits the param pass, then the preview, as soon as a project loads', async () => {
+    const fs = {
+      readFileSync: vi.fn(() => new Uint8Array(0)),
+      writeFile: vi.fn(),
+      isFile: vi.fn(() => false),
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const model = new Model(fs as any, createTestState());
+
+    model.setProject([{ path: 'main.scad', content: 'cube(10);' }], 'main.scad');
+    await vi.advanceTimersByTimeAsync(10);
+
+    const kinds = ScriptedWorker.last?.compiles.map((c) => (isParam(c) ? 'param' : 'render'));
+    expect(kinds).toEqual(['param', 'render']);
+  });
 });

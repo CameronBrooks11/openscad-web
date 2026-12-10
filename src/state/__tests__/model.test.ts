@@ -124,25 +124,25 @@ describe('Model — render triggering', () => {
     expect(scheduledRender).toHaveBeenCalledWith({ now: true });
   });
 
-  it('delays the boot preview until the initial syntax check has settled (#355)', async () => {
-    let resolveSyntax: ((value: unknown) => void) | undefined;
-    const pendingSyntax = new Promise((resolve) => {
-      resolveSyntax = resolve;
+  it('submits the boot param pass, then the boot preview, both immediately (#360)', async () => {
+    const order: string[] = [];
+    const scheduledSyntax = vi.fn().mockImplementation(() => {
+      order.push('syntax');
+      return new Promise(() => {}); // never settles: the preview must not wait for it
     });
-    const scheduledSyntax = vi.fn().mockImplementation(() => pendingSyntax);
     mockCheckSyntax.mockReturnValueOnce(scheduledSyntax);
+    const scheduledRender = vi.fn().mockImplementation(() => {
+      order.push('render');
+      return new Promise(() => {});
+    });
+    mockRender.mockReturnValueOnce(scheduledRender);
 
     model.init();
     await nextTicks(1);
 
-    expect(mockCheckSyntax).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(['syntax', 'render']);
     expect(scheduledSyntax).toHaveBeenCalledWith({ now: true });
-    expect(mockRender).not.toHaveBeenCalled();
-
-    resolveSyntax?.({ logText: '', markers: [], parameterSet: undefined });
-    await nextTicks();
-
-    expect(mockRender).toHaveBeenCalledTimes(1);
+    expect(scheduledRender).toHaveBeenCalledWith({ now: true });
   });
 
   it('does not re-render when only viewstate changes (showAxes, layout)', async () => {
@@ -630,5 +630,56 @@ describe('Model — multi-file project contract (#123)', () => {
     expect(model.state.params.sources.map((s) => s.path)).toEqual(['/home/main.scad']);
     expect(model.state.params.activePath).toBe('/home/main.scad');
     expect(mockRender).toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// describe: every load resets the same results (#360)
+// ---------------------------------------------------------------------------
+
+describe('Model — load resets (#360)', () => {
+  const RESULT_FIELDS = [
+    'lastCheckerRun',
+    'output',
+    'export',
+    'preview',
+    'currentRunLogs',
+    'error',
+    'errorDetails',
+    'is2D',
+  ] as const;
+
+  // The compile a load starts may re-initialize a field (render sets
+  // currentRunLogs to []), so the check is that no stale value survives.
+  const staleValue = (field: string) => (field === 'is2D' ? true : { stale: field });
+
+  function withStaleResults() {
+    model.setProject(
+      [
+        { path: 'a.scad', content: 'cube(1);' },
+        { path: 'b.scad', content: 'sphere(1);' },
+      ],
+      'a.scad',
+    );
+    model.mutate((s) => {
+      const stale = s as unknown as Record<string, unknown>;
+      for (const field of RESULT_FIELDS) stale[field] = staleValue(field);
+    });
+  }
+
+  const loads: [string, () => void][] = [
+    ['setProject', () => model.setProject([{ path: 'c.scad', content: 'cube(2);' }], 'c.scad')],
+    ['setEntryPoint', () => model.setEntryPoint('b.scad')],
+    ['openFile', () => model.openFile('/home/b.scad')],
+    ['newFile', () => model.newFile()],
+    ['removeFile (entry)', () => model.removeFile('a.scad')],
+    ['loadSource', () => model.loadSource('cylinder(1);')],
+  ];
+
+  it.each(loads)('%s clears every result field', (_name, load) => {
+    withStaleResults();
+    load();
+    const state = model.state as unknown as Record<string, unknown>;
+    for (const field of RESULT_FIELDS) expect(state[field], field).not.toEqual(staleValue(field));
   });
 });

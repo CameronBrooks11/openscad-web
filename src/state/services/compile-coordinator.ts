@@ -146,7 +146,18 @@ export class CompileCoordinator {
     );
   }
 
-  async processSource({ immediatePreview = false }: { immediatePreview?: boolean } = {}) {
+  /** Compile after a project load (boot, a new project, a new entry): the
+   *  param pass, then the preview, both submitted now (#360). */
+  compileOnLoad() {
+    return this.processSource(true);
+  }
+
+  /** Compile after an edit: the param pass and the preview, debounced. */
+  compileOnEdit() {
+    return this.processSource(false);
+  }
+
+  private async processSource(load: boolean) {
     const src = this.ctx
       .getState()
       .params.sources.find((src) => src.path === this.ctx.getState().params.activePath);
@@ -186,7 +197,7 @@ export class CompileCoordinator {
           s.errorDetails = undefined;
           written = true;
         });
-        // If the user has since switched away, a newer processSource owns the
+        // If the user has since switched away, a newer compile owns the
         // active file's compilation — don't drive a render for the file they left.
         if (!written || requestedPath !== this.ctx.getState().params.activePath) return;
       } catch (err) {
@@ -206,20 +217,11 @@ export class CompileCoordinator {
     // render(), which materializes its bytes — #121).
     const activePath = this.ctx.getState().params.activePath;
     if (this.ctx.getActiveSource().trim() !== '' || !activePath.endsWith('.scad')) {
-      const shouldCheckSyntax = activePath.endsWith('.scad');
-      if (immediatePreview) {
-        // Run the param pass first so the customizer fills without waiting for
-        // the first render.
-        if (shouldCheckSyntax) {
-          await this.checkSyntax({ now: true });
-        }
-        await this.render({ isPreview: true, now: true });
-        return;
-      }
-      if (shouldCheckSyntax) {
-        this.checkSyntax();
-      }
-      this.render({ isPreview: true, now: false });
+      // The param pass is submitted first, so the worker runs it before the
+      // preview and the customizer fills before the first render (ADR 0011).
+      // A load submits both now; an edit debounces both.
+      if (activePath.endsWith('.scad')) void this.checkSyntax({ now: load });
+      await this.render({ isPreview: true, now: load });
     }
   }
 

@@ -28,6 +28,23 @@ sequenceDiagram
   M->>M: apply only if still current (per-kind sequence + source revision)
 ```
 
+## Compile triggers: load and edit
+
+`Model` starts a param pass and a preview through one of two intents on
+`CompileCoordinator`:
+
+- **Load** (`compileOnLoad`): boot (`init()`), a new project (`setProject`,
+  ZIP import, a file opened from disk), a new entry (`setEntryPoint`,
+  `openFile`, `newFile`, removing the active entry) and a model fetched by a
+  shell (`loadSource`). Every load goes through `Model.load`, which resets every
+  result field in one place, and submits the param pass and the preview at once.
+- **Edit** (`compileOnEdit`): typing (the `source` setter), `updateFile`,
+  removing a non-entry file, the embed host's `setSource`, and `setLibraries`.
+  Both jobs are debounced (param pass 300 ms, preview 1000 ms).
+
+In both, the param pass is submitted before the preview, so the worker runs it
+first and the customizer fills before the first render.
+
 ## Scheduling and supersession
 
 `turnIntoDelayableExecution` (`src/utils.ts`) debounces rapid calls and ensures
