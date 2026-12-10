@@ -6,6 +6,17 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **A loaded model compiles at once** (#360): a published customizer or embed,
+  and a project pushed by the VS Code session, waited for the edit debounce
+  (300 ms before the parameter pass, 1000 ms before the preview) before its
+  first compile, as if the load were a keystroke. Every load now submits the
+  parameter pass and the preview immediately; edits stay debounced. Every load
+  also clears the same results: a ZIP import, a file opened from disk and a new
+  file used to keep the previous model's export, loading thumbnail and 2D/3D
+  flag.
+
 ## [0.8.6] - 2026-12-09
 
 One fix: a published customizer's parameter panel no longer stays empty on a

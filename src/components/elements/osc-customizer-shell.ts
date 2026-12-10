@@ -146,7 +146,7 @@ export class OscCustomizerShell extends LitElement {
         return;
       }
       applyPreVars();
-      this._model.source = result;
+      this._model.loadSource(result);
     })();
   }
 
