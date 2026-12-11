@@ -18,6 +18,7 @@ import { openLocalFile, saveViaHandle } from '../fs/filesystem.ts';
 import { ProjectFileSystem } from '../fs/project-filesystem.ts';
 import { contentOf, isProbablyTextPath } from './project-source.ts';
 import { ProjectStore, type ProjectFile } from './project-store.ts';
+import { defaultSourcePath } from './initial-state.ts';
 import { canonicalProjectHomePath } from '../fs/project-path.ts';
 import { HostAdapter, WebHostAdapter } from './web-host-adapter.ts';
 import { WasmWorkerBackend, type CompileBackend } from '../runner/openscad-runner.ts';
@@ -134,6 +135,12 @@ export class Model extends EventTarget {
   private _persistInFlight = false;
   private _persistPending = false;
 
+  /** Whether a project has been loaded. A surface whose model arrives later
+   *  starts without one (#361). */
+  hasProject(): boolean {
+    return this.state.params.sources.length > 0;
+  }
+
   init() {
     if (
       !this.state.output &&
@@ -161,14 +168,27 @@ export class Model extends EventTarget {
   /** Load fetched text as the active file's content: a load, unlike the
    *  `source` setter, which is an edit. Used by shells that fetch their model. */
   loadSource(content: string): void {
-    this.load(
-      this.projectStore.withActiveContent(
-        this.state.params.sources,
-        this.state.params.activePath,
-        content,
-      ),
-      this.state.params.activePath,
-    );
+    const next = this.withActiveText(content);
+    this.load(next.sources, next.activePath);
+  }
+
+  /** The sources with the active file's text replaced; with no project yet,
+   *  a project of one file at the default path. */
+  private withActiveText(content: string): {
+    sources: State['params']['sources'];
+    activePath: string;
+  } {
+    if (!this.hasProject()) {
+      return {
+        sources: [{ kind: 'text', path: defaultSourcePath, content }],
+        activePath: defaultSourcePath,
+      };
+    }
+    const { sources, activePath } = this.state.params;
+    return {
+      sources: this.projectStore.withActiveContent(sources, activePath, content),
+      activePath,
+    };
   }
 
   /** A prior operation's exact bytes and immutable identity ref, by artifactId,
@@ -347,13 +367,11 @@ export class Model extends EventTarget {
     // (the editor also keeps it read-only). See #153 / ADR 0006.
     const active = this.state.params.sources.find((s) => s.path === this.state.params.activePath);
     if (active?.kind === 'local' && !isProbablyTextPath(active.path)) return;
+    const next = this.withActiveText(source);
     if (
       this.mutate((s) => {
-        s.params.sources = this.projectStore.withActiveContent(
-          s.params.sources,
-          s.params.activePath,
-          source,
-        );
+        s.params.sources = next.sources;
+        s.params.activePath = next.activePath;
       })
     ) {
       void this.compile.compileOnEdit();

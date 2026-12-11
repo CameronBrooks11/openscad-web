@@ -87,6 +87,13 @@ export function createInitialState(
   return initialState;
 }
 
+/** The state with no project: for a surface whose model arrives later (a
+ *  model URL, or the session host), so nothing compiles before it lands.
+ *  Customizer values and view are kept (#361). */
+export function withoutProject(state: State): State {
+  return { ...state, params: { ...state.params, sources: [], activePath: '' } };
+}
+
 export function getBlankProjectState() {
   return createInitialState(null, {
     path: defaultSourcePath,

@@ -337,8 +337,8 @@ before sending. Then **drive a project** rather than push geometry:
   recompiles automatically; feature-detect via `ready.capabilities` — an older
   session rejects the command as `unknown-type`),
   `render { requestId? }` (a FULL `$preview = false` render — #219; before any
-  `setProject` it fails with a `no-project` result rather than rendering the
-  default model),
+  `setProject` it fails with a `no-project` result: the session starts with no
+  project),
   `export { format, requestId? }` (`stl`/`off`/`glb`/`3mf`/`svg`/`dxf` — #216/#223),
   `getArtifact { artifactId, requestId }`, `cancel { requestId? }` (with an id:
   cancel ONLY the operation started by the command that carried it — a slow

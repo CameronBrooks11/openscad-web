@@ -161,6 +161,7 @@ export class CompileCoordinator {
     const src = this.ctx
       .getState()
       .params.sources.find((src) => src.path === this.ctx.getState().params.activePath);
+    if (!src) return; // no project yet (#361): nothing to compile
     // A source needs its content materialized as TEXT when it is not yet inline:
     // an unloaded remote (fetch its url) or an on-disk text local file (read the
     // fs). A binary `local` asset (non-text extension) must NOT be text-decoded —
