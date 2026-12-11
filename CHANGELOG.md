@@ -6,6 +6,10 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-10
+
+One change: a published model's first render arrives sooner.
+
 ### Changed
 
 - **A loaded model compiles at once** (#360): a published customizer or embed,
