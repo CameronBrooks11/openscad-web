@@ -12,7 +12,7 @@ import { setRuntimeAssetBase } from './runtime/asset-urls.ts';
 import { registerAppServiceWorker } from './runtime/service-worker.ts';
 import { readStateFromFragment, writeStateInFragment } from './state/fragment-state.ts';
 import { readPersistedState, writePersistedState } from './state/persisted-state.ts';
-import { createInitialState } from './state/initial-state.ts';
+import { createInitialState, withoutProject } from './state/initial-state.ts';
 import { parseUrlMode } from './state/url-mode.ts';
 import { setFS } from './state/fs-context.ts';
 import { OpenScadSession } from './state/session.ts';
@@ -151,7 +151,15 @@ window.addEventListener('load', async () => {
     statePersister = { set: writeStateInFragment };
   }
 
-  const initialState = createInitialState(persistedState);
+  // A customizer or embed with a model URL loads its model once the shell has
+  // fetched it, so it starts with no project: never the playground, nor a
+  // project left in the fragment by an earlier visit. Customizer values and
+  // view are kept (#361).
+  const modelArrivesLater =
+    (urlModeResult.mode === 'customizer' || urlModeResult.mode === 'embed') &&
+    urlModeResult.modelUrl != null;
+  const restoredState = createInitialState(persistedState);
+  const initialState = modelArrivesLater ? withoutProject(restoredState) : restoredState;
 
   // The session owns its compile engine + model; the shell provides it to its
   // subtree (replacing the former getModel() singleton). init() runs after mount.

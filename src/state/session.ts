@@ -51,14 +51,8 @@ export class OpenScadSession implements ProjectContract {
     this.model.init();
   }
 
-  /** Whether the host has pushed a project yet — a wire render before that
-   *  would silently full-render the DEFAULT playground model (the session
-   *  entry never init()s precisely to avoid showing it). */
-  private hostProjectSet = false;
-
   // --- ProjectContract (#123): host-drivable project ops, delegated to Model ---
   setProject(files: ProjectFile[], entryPoint?: string): void {
-    this.hostProjectSet = true;
     this.model.setProject(files, entryPoint);
   }
   updateFile(path: string, content: string): void {
@@ -75,9 +69,8 @@ export class OpenScadSession implements ProjectContract {
    *  set, revision-bumping (the resulting recompile correlates via the ack). */
   setLibraries(libraries: WorkerLibrary[]): void {
     // Pre-project, apply WITHOUT recompiling: nothing of the host's exists to
-    // compile yet, and compiling would render (and display!) the default
-    // playground model — the same trap the render guard closes (#219 review).
-    this.model.setLibraries(libraries, this.hostProjectSet);
+    // compile yet (#361).
+    this.model.setLibraries(libraries, this.model.hasProject());
   }
 
   /** Run a FULL render of the current model (#219) — `$preview = false`,
@@ -86,9 +79,8 @@ export class OpenScadSession implements ProjectContract {
    *  session output, so a subsequent export converts render-quality geometry
    *  (and the embedded viewer shows it). */
   render(requestId?: string): void {
-    if (!this.hostProjectSet) {
-      // Never render (and display!) the default playground model on a host
-      // bug — fail the request loudly instead (#219 review).
+    if (!this.model.hasProject()) {
+      // A host bug: fail the request loudly rather than in silence (#219, #361).
       this.model.emitOperationFailure(
         'render',
         'no-project',
