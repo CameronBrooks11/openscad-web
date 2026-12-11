@@ -6,6 +6,16 @@ release (changelog upkeep and tagging had lapsed between `0.1.0` and `0.2.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **A surface whose model arrives later starts with no project** (#361): a
+  customizer or embed with a model URL, and the VS Code session, no longer start
+  from the playground or from a project left in the URL fragment by an earlier
+  visit; customizer values are kept. Every surface now boots through the same
+  `init()`, which compiles nothing until a project exists, and a session
+  `render` before `setProject` still fails with `no-project`. No visible change
+  is intended.
+
 ## [0.8.7] - 2026-12-10
 
 One change: a published model's first render arrives sooner.

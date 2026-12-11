@@ -112,10 +112,10 @@ export class OscCustomizerShell extends LitElement {
       });
     }
 
-    if (!params.modelUrl) {
-      this._model.init();
-      return;
-    }
+    // Every surface boots through init(). With a model URL the session starts
+    // with no project, so init() compiles nothing until the model lands (#361).
+    this._model.init();
+    if (!params.modelUrl) return;
 
     (async () => {
       const applyPreVars = () => {

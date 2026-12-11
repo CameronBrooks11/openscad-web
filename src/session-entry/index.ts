@@ -14,7 +14,7 @@ import '../components/elements/osc-geometry-viewer.ts';
 import { SessionController } from '../session-host/controller.ts';
 import { sessionHostOf } from '../session-host/session-host.ts';
 import { OpenScadSession } from '../state/session.ts';
-import { createInitialState } from '../state/initial-state.ts';
+import { createInitialState, withoutProject } from '../state/initial-state.ts';
 import { createEditorFS } from '../fs/filesystem.ts';
 import { ensureBrowserFSLoaded } from '../runtime/browserfs-runtime.ts';
 import { configureWorkerBootstrap } from '../runner/worker-bootstrap.ts';
@@ -85,18 +85,18 @@ async function main(): Promise<void> {
     createEditorFS({ allowPersistence: false }),
   ]);
 
-  // No `init()`: the embedded-session lifecycle is host-driven (#179). The viewer
-  // stays empty until the host's first `setProject`, which drives the first real
-  // compile — calling `init()` would compile the default state and flash unwanted
-  // geometry. Construct the controller LAST; its ctor subscribes then announces
-  // `ready`, so the host can send a command the instant it sees readiness.
+  // The embedded-session lifecycle is host-driven (#179): the session starts with
+  // no project, so `init()` compiles nothing and the viewer stays empty until
+  // the host's first `setProject` (#361). Construct the controller LAST; its ctor
+  // subscribes then announces `ready`, so the host can send a command the
+  // instant it sees readiness.
   //
   // Host-driven export (#216) deltas vs the app: the HOST saves bytes (via
   // getArtifact), so the in-page download side effect is a no-op — a webview
   // can't meaningfully service an <a download> click anyway — and the 3MF
   // multimaterial picker must never block (there is no UI here; default colors
   // apply).
-  const state = createInitialState(null);
+  const state = withoutProject(createInitialState(null));
   state.params.skipMultimaterialPrompt = true;
   const host = new (class extends WebHostAdapter {
     override download(): void {}
@@ -104,6 +104,7 @@ async function main(): Promise<void> {
     override playCompletionChime(): void {}
   })();
   const session = new OpenScadSession(fs, state, undefined, undefined, host);
+  session.init();
   new SessionController(sessionHostOf(session), viewer, selectViewerTransport());
 }
 

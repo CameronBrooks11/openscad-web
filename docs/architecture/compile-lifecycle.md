@@ -39,11 +39,17 @@ sequenceDiagram
   shell (`loadSource`). Every load goes through `Model.load`, which resets every
   result field in one place, and submits the param pass and the preview at once.
 - **Edit** (`compileOnEdit`): typing (the `source` setter), `updateFile`,
-  removing a non-entry file, the embed host's `setSource`, and `setLibraries`.
+  removing a non-entry file, the embed host's `setModel`, and `setLibraries`.
   Both jobs are debounced (param pass 300 ms, preview 1000 ms).
 
 In both, the param pass is submitted before the preview, so the worker runs it
 first and the customizer fills before the first render.
+
+A surface whose model arrives later (a customizer or embed with a model URL, or
+the VS Code session) starts with **no project** (`withoutProject`: no sources,
+no active path), whatever the URL fragment holds. Every surface boots through
+`init()`; with no project, a compile is a no-op, so nothing renders until the
+model lands. A session `render` before `setProject` fails with `no-project`.
 
 ## Scheduling and supersession
 

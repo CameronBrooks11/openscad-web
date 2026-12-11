@@ -5,6 +5,12 @@
 
 vi.mock('./osc-viewer-panel.ts', () => ({}));
 vi.mock('./osc-customizer-panel.ts', () => ({}));
+// The model fetch never settles: these tests only observe boot, not the load.
+vi.mock('../../state/url-mode.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../state/url-mode.ts')>()),
+  fetchExternalModel: vi.fn(() => new Promise(() => {})),
+  fetchPublishedProject: vi.fn(() => new Promise(() => {})),
+}));
 
 import type { State } from '../../state/app-state.ts';
 import type { OpenScadSession } from '../../state/session.ts';
@@ -22,13 +28,17 @@ function makeSession(state: Partial<State>) {
   return { session: { model } as unknown as OpenScadSession, model };
 }
 
-async function mountShell(download: boolean, state: Partial<State>) {
+async function mountShell(
+  download: boolean,
+  state: Partial<State>,
+  modelUrl: string | null = null,
+) {
   const { session, model } = makeSession(state);
   const el = document.createElement('osc-customizer-shell') as OscCustomizerShell;
   el.session = session;
   el.urlParams = {
     mode: 'customizer',
-    modelUrl: null,
+    modelUrl,
     parentOrigin: null,
     prePopulatedVars: {},
     embedControls: false,
@@ -69,5 +79,19 @@ describe('osc-customizer-shell download', () => {
   it('waits for a model before it can download', async () => {
     const { el } = await mountShell(true, { ...rendered, output: undefined });
     expect(downloadButton(el)?.disabled).toBe(true);
+  });
+});
+
+describe('osc-customizer-shell boot (#361)', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it('calls init() without a model URL', async () => {
+    const { model } = await mountShell(false, rendered);
+    expect(model.init).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls init() with a model URL too; the empty project makes it a no-op', async () => {
+    const { model } = await mountShell(false, rendered, 'https://example.test/m.scad');
+    expect(model.init).toHaveBeenCalledTimes(1);
   });
 });
