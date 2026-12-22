@@ -17,6 +17,12 @@ updates:
       interval: 'weekly'
     commit-message:
       prefix: 'chore(deps): '
+    ignore:
+      # jsdom 31.3.0 fails src/state/__tests__/web-host-adapter.test.ts under
+      # vitest 5.1.2: "Vitest cannot read the bytes of a jsdom Blob".
+      # 31.0.1-31.2.0 pass. Drop this once a vitest release reads it.
+      - dependency-name: 'jsdom'
+        versions: ['>=31.3.0']
     groups:
       npm-production:
         dependency-type: 'production'
